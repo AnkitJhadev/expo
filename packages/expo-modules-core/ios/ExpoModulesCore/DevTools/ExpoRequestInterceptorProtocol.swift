@@ -38,10 +38,32 @@ public final class ExpoRequestInterceptorProtocol: URLProtocol, URLSessionDataDe
     if ExpoNetworkReporter.isMarked(request) {
       return false
     }
+    // The interceptor replays a request with a data task, which cannot carry a WebSocket.
+    // Leave upgrades to the original session, or the socket fails right after HTTP 101.
+    if isWebSocketUpgrade(request) {
+      return false
+    }
     return URLProtocol.property(
       forKey: REQUEST_ID,
       in: request
     ) == nil
+  }
+
+  public override class func canInit(with task: URLSessionTask) -> Bool {
+    if task is URLSessionWebSocketTask {
+      return false
+    }
+    guard let request = task.currentRequest ?? task.originalRequest else {
+      return false
+    }
+    return canInit(with: request)
+  }
+
+  static func isWebSocketUpgrade(_ request: URLRequest) -> Bool {
+    guard let upgrade = request.value(forHTTPHeaderField: "Upgrade") else {
+      return false
+    }
+    return upgrade.lowercased().contains("websocket")
   }
 
   override init(
