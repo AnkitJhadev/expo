@@ -74,6 +74,24 @@ struct ExpoRequestCdpInterceptorTests {
     #expect(!ExpoRequestInterceptorProtocol.canInit(with: request as URLRequest))
   }
 
+  @Test(arguments: ["websocket", "WebSocket", "h2c, websocket"])
+  func `skips websocket upgrade requests`(upgrade: String) {
+    var request = URLRequest(url: URL(string: "https://example.com/socket")!)
+    request.setValue("Upgrade", forHTTPHeaderField: "Connection")
+    request.setValue(upgrade, forHTTPHeaderField: "Upgrade")
+    request.setValue("dGhlIHNhbXBsZSBub25jZQ==", forHTTPHeaderField: "Sec-WebSocket-Key")
+
+    #expect(!ExpoRequestInterceptorProtocol.canInit(with: request))
+  }
+
+  @Test
+  func `still captures requests with other upgrade headers`() {
+    var request = URLRequest(url: URL(string: "https://example.com/data")!)
+    request.setValue("h2c", forHTTPHeaderField: "Upgrade")
+
+    #expect(ExpoRequestInterceptorProtocol.canInit(with: request))
+  }
+
   @Test
   func `simple json data`() async throws {
     mockDelegate.events.removeAll()
